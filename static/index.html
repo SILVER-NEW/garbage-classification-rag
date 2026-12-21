@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>生活垃圾图像识别与投放规则问答系统</title>
+<style>
+  body{font-family:"Microsoft YaHei",sans-serif;max-width:860px;margin:40px auto;padding:0 20px;color:#1a1a1a}
+  h1{font-size:24px;color:#1a3a6b}
+  .card{border:1px solid #d8e0ec;border-radius:10px;padding:20px;margin:18px 0}
+  input[type=file]{margin:10px 0}
+  button{background:#1a5fb4;color:#fff;border:none;padding:9px 18px;border-radius:6px;cursor:pointer;font-size:14px}
+  button:hover{background:#10457f}
+  .field{margin:8px 0;line-height:1.7}
+  .label{font-weight:bold;color:#1a3a6b}
+  #result{background:#f5f8fc}
+  .meta{color:#666;font-size:12px}
+</style>
+</head>
+<body>
+<h1>生活垃圾图像识别与投放规则问答系统</h1>
+<p class="meta">基于多模态大模型与 RAG · 浙江树人学院《人工智能及其应用》期末大作业</p>
+
+<div class="card">
+  <h3>① 上传垃圾图片</h3>
+  <input type="file" id="file" accept="image/*">
+  <button onclick="doRecognize()">识别并判定</button>
+  <div id="result"></div>
+</div>
+
+<div class="card">
+  <h3>② 多轮追问</h3>
+  <input type="text" id="question" placeholder="例如：奶茶杯应该怎么投？" style="width:70%;padding:8px">
+  <button onclick="doAsk()">提问</button>
+  <div id="answer"></div>
+</div>
+
+<script>
+async function doRecognize(){
+  const f=document.getElementById('file').files[0];
+  if(!f){alert('请先选择图片');return;}
+  const fd=new FormData();fd.append('file',f);
+  document.getElementById('result').innerHTML='<p>识别中…（本地模型推理可能需要十几秒）</p>';
+  const r=await fetch('/api/recognize',{method:'POST',body:fd}).then(x=>x.json());
+  document.getElementById('result').innerHTML=
+    '<div class="field"><span class="label">识别结果：</span>'+r['识别结果']+'</div>'+
+    '<div class="field"><span class="label">类别归属：</span>'+r['类别归属']+'</div>'+
+    '<div class="field"><span class="label">判定依据：</span>'+r['判定依据']+'</div>'+
+    '<div class="field"><span class="label">投放建议：</span>'+r['投放建议']+'</div>'+
+    '<div class="meta">模型：'+r['model']+'　用时：'+r['latency_sec']+'s</div>';
+}
+async function doAsk(){
+  const q=document.getElementById('question').value;
+  if(!q)return;
+  const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})}).then(x=>x.json());
+  document.getElementById('answer').innerHTML=
+    '<div class="field"><span class="label">依据：</span>'+r['依据']+'</div>'+
+    '<div class="field"><span class="label">回答：</span>'+r['回答']+'</div>';
+}
+</script>
+</body>
+</html>
