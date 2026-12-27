@@ -36,7 +36,7 @@ async def recognize(file: UploadFile = File(...)):
         result = vision.recognize(tmp_path)
         predicted = result["predicted"]
         hits = rag.search(f"{predicted or ''} {vision.CLASS_CN.get(predicted, '')}")
-        context = "；".join(h["text"] for h in hits)
+        context = hits[0]["text"] if hits else ""
         answer = {
             "识别结果": result["raw"] or "未能识别",
             "类别归属": vision.CLASS_CN.get(predicted, predicted or "未知"),
