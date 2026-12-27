@@ -53,16 +53,24 @@ async def recognize(file: UploadFile = File(...)):
 
 @app.post("/api/ask")
 def ask(req: AskRequest):
-    """多轮追问：基于最近一次识别结果检索相关条款作答。"""
+    """多轮追问：优先按知识库检索条款作答；未命中时回退到最近一次识别结果。"""
     last = next((h for h in reversed(HISTORY) if h.get("category")), None)
     category = last["category"] if last else None
-    context = "；".join(h["text"] for h in rag.search(req.question))
+    hits = rag.search(req.question)
+    if hits:
+        best = hits[0]
+        category = best.get("category") or category
+        basis = f"{best['text']}（来源：{best['source']}）"
+        reply = best["text"]
+    else:
+        basis = "暂无匹配条款"
+        reply = (last["content"]["投放建议"] if last else
+                 "知识库暂未收录该问题，请尝试询问具体物品（如“奶茶杯怎么投”）。")
     answer = {
         "问题": req.question,
         "相关类别": vision.CLASS_CN.get(category, category or "未识别"),
-        "依据": context or "暂无匹配条款",
-        "回答": (last["content"]["投放建议"] if last else "请先上传图片") +
-                ("；补充：" + context if context else ""),
+        "依据": basis,
+        "回答": reply,
     }
     HISTORY.append({"role": "user", "content": req.question})
     HISTORY.append({"role": "assistant", "content": answer})
